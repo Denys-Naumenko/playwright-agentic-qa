@@ -13,6 +13,8 @@
     "test:api": "playwright test --project=api",
     "test:ui": "playwright test --project=ui",
     "check": "npm run lint && npm run guardrails && npm test",
+    "repair": "node repair/run.js",
+    "test:repair": "node --test repair/test/*.test.js",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {

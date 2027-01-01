@@ -12,7 +12,7 @@ UI target: https://www.saucedemo.com (public demo). API target: `mock-api/server
 
 ## Hard rules (enforced by `npm run guardrails` and `forbidOnly`)
 1. Selectors: `getByTestId()` (reads `data-test`) or `getByRole()` with an accessible name. No CSS, no XPath, no `nth()` on generic elements.
-2. No `waitForTimeout`, no `setTimeout` sleeps, no `networkidle`, no `force: true`. Wait for a state with web-first assertions (`await expect(locator).toHaveText(...)`).
+2. No `waitForTimeout`, no `setTimeout` or timer-module sleeps, no `retries` in a spec, no `networkidle`, no `force: true`. Wait for a state with web-first assertions (`await expect(locator).toHaveText(...)`).
 3. No `test.only`. No `test.skip` without a linked issue in the same line.
 4. Each test is independent: own data, no order dependency, no shared mutable state.
 5. One behavior per test; the title states the expected outcome.

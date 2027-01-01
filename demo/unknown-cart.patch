@@ -1,0 +1,41 @@
+diff --git a/fixtures/cartIds.ts b/fixtures/cartIds.ts
+new file mode 100644
+index 0000000..f39d522
+--- /dev/null
++++ b/fixtures/cartIds.ts
+@@ -0,0 +1,7 @@
++import type { APIRequestContext } from '@playwright/test';
++
++/** Returns a cart id that no cart has. */
++export async function unknownCartId(request: APIRequestContext): Promise<string> {
++  const cart = await (await request.post('/carts')).json();
++  return `c${Number(cart.id.slice(1)) + 1}`;
++}
+diff --git a/tests/api/unknown-cart.spec.ts b/tests/api/unknown-cart.spec.ts
+new file mode 100644
+index 0000000..2e5df08
+--- /dev/null
++++ b/tests/api/unknown-cart.spec.ts
+@@ -0,0 +1,22 @@
++import { test, expect } from '@playwright/test';
++import { customer } from '../../fixtures/users';
++import { unknownCartId } from '../../fixtures/cartIds';
++
++// Contract source: mock-api/server.js
++test.describe('unknown cart API', () => {
++  test('unknown cart is rejected with 404 by every cart endpoint', async ({ request }) => {
++    const id = await unknownCartId(request);
++
++    const read = await request.get(`/carts/${id}`);
++    expect(read.status()).toBe(404);
++    expect(await read.json()).toEqual({ error: 'cart_not_found' });
++
++    const addItem = await request.post(`/carts/${id}/items`, { data: { productId: 1, qty: 1 } });
++    expect(addItem.status()).toBe(404);
++    expect(await addItem.json()).toEqual({ error: 'cart_not_found' });
++
++    const checkout = await request.post(`/carts/${id}/checkout`, { data: customer });
++    expect(checkout.status()).toBe(404);
++    expect(await checkout.json()).toEqual({ error: 'cart_not_found' });
++  });
++});
