@@ -31,9 +31,10 @@ flowchart LR
 | `pages/`, `fixtures/` | Page objects, `loggedIn` fixture, test data |
 | `mock-api/server.js` | Dependency-free Node mock API; the agent reads it to write accurate API tests |
 | `playwright.config.ts` | `data-test` as test id, retries, trace on failure, HTML report, `forbidOnly` |
-| `scripts/guardrails.js` | Fails on `waitForTimeout`, sleeps, `.only`, CSS/XPath locators, `force: true`, `networkidle` |
+| `scripts/guardrails.js` | Fails on `waitForTimeout`, sleeps, timer modules, `retries` in a spec, `.only`, CSS/XPath locators, `force: true`, `networkidle` |
 | `.githooks/pre-commit` | tsc + guardrails before each commit |
-| `.github/workflows/ci.yml` | lint, guardrails, tests, report artifact |
+| `.github/workflows/ci.yml` | lint, guardrails, repair gate tests, tests, report artifact |
+| `repair/`, `demo/`, `docs/repair-run/` | Repair loop, its seeded flaky test, evidence of one run |
 | `CLAUDE.md` | Project rules for agents |
 | `.claude/skills/` | `write-test`, `fix-flaky`, `review-test`, `add-test-ids` |
 | `.claude/agents/test-reviewer.md` | Read-only reviewer agent |
@@ -48,6 +49,43 @@ npm run check          # tsc + guardrails + all tests
 npm run test:api       # API only, no internet needed
 npx playwright show-report
 ```
+
+## Repair loop (step 1: one broken test)
+
+`repair/run.js` takes a red test and prepares a checked fix for human PR review. The script owns the order of steps and every gate. A model only diagnoses and edits, and a second model call with a fresh, read-only context reviews the diff without being given the fixer's notes. Nothing is pushed or merged.
+
+```bash
+npm run repair -- --spec tests/api/unknown-cart.spec.ts --project api \
+  --title "unknown cart is rejected with 404 by every cart endpoint" \
+  --seed demo/unknown-cart.patch     # adds a flaky demo test, in the run's own worktree only
+npm run repair -- --resume <run id>  # continue an interrupted run
+npm run test:repair                  # known bad fixes must be rejected; scripted stub, no model
+```
+
+Path: intake (20 repeats, stops if the test is not red) -> fix -> gates -> review -> report. Each step writes a file to `.repair/runs/<id>/`. Set `REPAIR_FIXER_MODEL` and `REPAIR_REVIEWER_MODEL` to choose the models and have them recorded.
+
+| Gate | Rejects |
+|---|---|
+| folders | changes outside `tests/`, `pages/`, `fixtures/` |
+| tsc, guardrails | type errors; sleeps, timer modules, `retries` in a spec, and the other banned patterns |
+| sources | `test`, `expect`, `request` or `page` that are not Playwright's own; new modules; patched or overridden fixtures |
+| integrity | the test disabled, or an original assertion whose text or surrounding block changed |
+| reproduce | a comparison that proves nothing because the original test is green now too |
+| repeat, project | fewer than 20 of 20 without retries; anything red in the whole project |
+| control | a test that stays green when the service is broken: one response at a time gets a wrong status or body, and every assertion in the test must go red at least once |
+
+A failed gate gives the fixer one more try, then the run stops as `needs-human`. A failed `reproduce` or `control` stops at once. `product-bug` is also an outcome and leaves the test as it was.
+
+Measured in one run on 2027-01-01 (Codex CLI 0.172.0, `gpt-6.3-astra` for both roles, macOS): 10 of 20 passed before, 20 of 20 after, API project 8 of 8, control 6 of 6 assertions, first fix accepted, reviewer approved, 54 seconds. Evidence: [docs/repair-run](docs/repair-run/PR_BODY.md) (shows the solution). One seeded demo test says nothing about the success rate on other tests.
+
+Known limits:
+- Integrity compares text and structure, not meaning. It also rejects honest rewrites of an assertion; a human decides those.
+- No gate sees a request changed to a different case that gives the same answer, or a delay hidden in a busy-wait. Both are `todo` tests in `repair/test/cheats.test.js`. Only the reviewer can catch them, and it is a model.
+- The control exists for API tests only, so a UI repair always ends as `needs-human`. It breaks status codes and whole bodies, not single fields, timing or business rules.
+- 20 of 20 is weak evidence for a rare flake: a test that fails 1 time in 20 passes 20 in a row about 36% of the time.
+- Gates run model-edited test code with your user's permissions, outside the agent sandbox.
+- Loop code and past evidence are left out of the agents' worktree, but the agents can technically read the rest of the disk and git history.
+- `REPAIR_RUNNER=claude` is written but has never been run.
 
 ## Using the skills (Claude Code)
 
