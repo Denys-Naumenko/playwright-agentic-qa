@@ -1,0 +1,89 @@
+{
+  "id": "20270101180522-5026",
+  "spec": "tests/api/unknown-cart.spec.ts",
+  "title": "unknown cart is rejected with 404 by every cart endpoint",
+  "project": "api",
+  "seed": "demo/unknown-cart.patch",
+  "runner": {
+    "name": "codex",
+    "version": "codex-cli 0.172.0",
+    "fixerModel": "gpt-6.3-astra",
+    "reviewerModel": "gpt-6.3-astra"
+  },
+  "stage": "report",
+  "attempt": 1,
+  "seconds": 54,
+  "base": "4c044d512a0a712aca831de6bb6295cae725a128",
+  "status": "ready-for-human-review",
+  "reason": "The change eliminates the race. The server allocates IDs starting at c1, so c0 cannot be allocated and reaches the same missing-cart handler. All three endpoints retain exact status and response-body assertions. The supplied 20/20 repeat results and 6/6 fault detections support the fix. All applicable checklist items pass, and the diff contains no unrelated changes.",
+  "commit": "9bfb0b4f0065f852697496c6b62cc69cd5cbb875",
+  "before": {
+    "total": 20,
+    "passed": 10,
+    "errors": 0,
+    "workers": 4
+  },
+  "fix": {
+    "outcome": "fixed",
+    "cause_class": "data",
+    "diagnosis": "fixtures/cartIds.ts:5-6 predicted the next cart ID, which another worker could allocate through mock-api/server.js:41-42 before any assertion.",
+    "change": "Replaced the helper with the constant c0 and updated its use in tests/api/unknown-cart.spec.ts:8. The server allocates IDs starting at c1, so c0 can never collide. All assertions remain unchanged. Guardrails passed. Playwright was unavailable.",
+    "runner": "codex",
+    "seconds": 25
+  },
+  "gates": [
+    {
+      "name": "folders",
+      "pass": true,
+      "detail": "2 file(s): fixtures/cartIds.ts, tests/api/unknown-cart.spec.ts"
+    },
+    {
+      "name": "tsc",
+      "pass": true,
+      "detail": "tsc --noEmit: 0 errors"
+    },
+    {
+      "name": "guardrails",
+      "pass": true,
+      "detail": "guardrails: ok (10 files, 10 rules)"
+    },
+    {
+      "name": "sources",
+      "pass": true,
+      "detail": "only Playwright's own test, expect, request and page"
+    },
+    {
+      "name": "integrity",
+      "pass": true,
+      "detail": "test present and enabled, text and nesting of 6 assertions unchanged"
+    },
+    {
+      "name": "reproduce",
+      "pass": true,
+      "detail": "original test re-run: 6 of 20 passed"
+    },
+    {
+      "name": "repeat",
+      "pass": true,
+      "detail": "20 of 20 passed, 20 required"
+    },
+    {
+      "name": "project",
+      "pass": true,
+      "detail": "8 of 8 passed, 0 skipped, 0 not green (before: 8 tests)"
+    },
+    {
+      "name": "control",
+      "pass": true,
+      "detail": "6 of 6 assertions went red, 6 of 6 injected faults noticed"
+    }
+  ],
+  "review": {
+    "verdict": "approve",
+    "root_cause": "The original helper predicted the next sequential cart ID. A concurrent request could create that cart before any of the three assertions, producing 200 for reads or additions and 422 for checkout of an empty cart.",
+    "findings": [],
+    "summary": "The change eliminates the race. The server allocates IDs starting at c1, so c0 cannot be allocated and reaches the same missing-cart handler. All three endpoints retain exact status and response-body assertions. The supplied 20/20 repeat results and 6/6 fault detections support the fix. All applicable checklist items pass, and the diff contains no unrelated changes.",
+    "runner": "codex",
+    "seconds": 14
+  }
+}

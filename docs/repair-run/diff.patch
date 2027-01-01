@@ -1,0 +1,27 @@
+diff --git a/fixtures/cartIds.ts b/fixtures/cartIds.ts
+index f39d522..f32f2e2 100644
+--- a/fixtures/cartIds.ts
++++ b/fixtures/cartIds.ts
+@@ -1,7 +1,2 @@
+-import type { APIRequestContext } from '@playwright/test';
+-
+-/** Returns a cart id that no cart has. */
+-export async function unknownCartId(request: APIRequestContext): Promise<string> {
+-  const cart = await (await request.post('/carts')).json();
+-  return `c${Number(cart.id.slice(1)) + 1}`;
+-}
++// The mock API allocates cart IDs starting at c1.
++export const unknownCartId = 'c0';
+diff --git a/tests/api/unknown-cart.spec.ts b/tests/api/unknown-cart.spec.ts
+index 2e5df08..b2e0f4d 100644
+--- a/tests/api/unknown-cart.spec.ts
++++ b/tests/api/unknown-cart.spec.ts
+@@ -5,7 +5,7 @@ import { unknownCartId } from '../../fixtures/cartIds';
+ // Contract source: mock-api/server.js
+ test.describe('unknown cart API', () => {
+   test('unknown cart is rejected with 404 by every cart endpoint', async ({ request }) => {
+-    const id = await unknownCartId(request);
++    const id = unknownCartId;
+ 
+     const read = await request.get(`/carts/${id}`);
+     expect(read.status()).toBe(404);
